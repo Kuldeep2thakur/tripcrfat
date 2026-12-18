@@ -484,7 +484,7 @@ export function ReelsGrid() {
         };
         window.addEventListener('keydown', handleKeyDown);
         return () => window.removeEventListener('keydown', handleKeyDown);
-    });
+    }, [selectedReel, reels]);
 
     // --- REEL NAVIGATION LOGIC ---
     const wheelTimeout = useRef<any>(null);
@@ -559,6 +559,7 @@ export function ReelsGrid() {
                     >
                         <video
                             src={reel.videoUrl}
+                            preload="metadata"
                             className="w-full h-full object-cover"
                             muted
                             playsInline

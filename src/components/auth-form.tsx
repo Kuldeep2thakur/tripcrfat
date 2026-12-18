@@ -51,9 +51,13 @@ export function AuthForm({ formType }: AuthFormProps) {
   const { user, isUserLoading } = useUser();
 
   const formSchema = isLogin ? loginSchema : signupSchema;
-  type FormSchema = z.infer<typeof formSchema>;
+  type FormSchema = {
+    fullName?: string;
+    email: string;
+    password: string;
+  };
   const form = useForm<FormSchema>({
-    resolver: zodResolver(formSchema),
+    resolver: zodResolver(formSchema) as any,
     defaultValues: isLogin ? { email: '', password: '' } : { fullName: '', email: '', password: '' },
   });
 

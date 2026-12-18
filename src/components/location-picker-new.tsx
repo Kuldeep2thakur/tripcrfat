@@ -2,6 +2,7 @@
 
 import dynamic from 'next/dynamic';
 import { useState } from 'react';
+import { useMapEvents } from 'react-leaflet';
 import { Button } from './ui/button';
 import { Search } from 'lucide-react';
 import { Input } from './ui/input';
@@ -27,17 +28,9 @@ interface LocationPickerProps {
   defaultLocation?: { name: string; coordinates: { lat: number; lng: number } };
 }
 
-// Icon configuration for the marker
-const icon = {
-  iconUrl: 'https://unpkg.com/leaflet@1.7.1/dist/images/marker-icon.png',
-  shadowUrl: 'https://unpkg.com/leaflet@1.7.1/dist/images/marker-shadow.png',
-  iconSize: [25, 41],
-  iconAnchor: [12, 41],
-};
-
 function MapEvents({ onLocationSelect }: { onLocationSelect: (latlng: { lat: number; lng: number }) => void }) {
-  const map = useMapEvents({
-    click(e) {
+  useMapEvents({
+    click(e: { latlng: { lat: number; lng: number } }) {
       onLocationSelect(e.latlng);
     },
   });
@@ -162,7 +155,6 @@ export function LocationPicker({ onLocationSelect, defaultLocation }: LocationPi
               {markerPosition && (
                 <Marker 
                   position={[markerPosition.lat, markerPosition.lng]} 
-                  icon={icon}
                 />
               )}
             </MapContainer>

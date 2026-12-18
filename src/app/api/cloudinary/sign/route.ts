@@ -4,9 +4,18 @@ import { generateSignature } from '@/lib/cloudinary-server';
 export async function POST(req: Request) {
   try {
     const body = await req.json();
-    const { paramsToSign } = body;
+    const rawParams = body?.paramsToSign || {};
 
-    const { signature, timestamp } = await generateSignature(paramsToSign || {});
+    // Allowlist safe upload parameters to prevent signing arbitrary Cloudinary API requests
+    const allowedKeys = ['folder', 'eager', 'source', 'upload_preset'];
+    const safeParams: Record<string, string | number> = {};
+    for (const key of allowedKeys) {
+      if (rawParams[key] !== undefined && (typeof rawParams[key] === 'string' || typeof rawParams[key] === 'number')) {
+        safeParams[key] = rawParams[key];
+      }
+    }
+
+    const { signature, timestamp } = await generateSignature(safeParams);
 
     return NextResponse.json({ signature, timestamp });
   } catch (error) {

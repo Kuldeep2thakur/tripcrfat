@@ -54,7 +54,8 @@ export function TripCard({ trip }: TripCardProps) {
   const router = useRouter();
 
   const handleCardClick = () => {
-    router.push(`/trips/${trip.id}`);
+    const targetUrl = trip.ownerId ? `/trips/${trip.id}?ownerId=${trip.ownerId}` : `/trips/${trip.id}`;
+    router.push(targetUrl);
   };
 
   const onDeleteTrip = async (e: React.MouseEvent) => {
@@ -92,6 +93,7 @@ export function TripCard({ trip }: TripCardProps) {
               alt={coverPhotoAlt}
               width={600}
               height={400}
+              sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
               className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110 opacity-90 group-hover:opacity-100"
               data-ai-hint={coverPhotoHint}
             />

@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { useUser, useFirestore } from '@/firebase';
-import { collection, query, limit, doc, updateDoc, setDoc, getDoc, getDocs, deleteDoc, collectionGroup, orderBy } from 'firebase/firestore';
+import { collection, query, limit, doc, updateDoc, setDoc, getDoc, getDocs, deleteDoc, collectionGroup, orderBy, getCountFromServer } from 'firebase/firestore';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
@@ -30,6 +30,7 @@ export default function AdminPage() {
 
     // Navigation State
     const [activeTab, setActiveTab] = useState<'overview' | 'users' | 'trips' | 'ui' | 'home'>('overview');
+    const [isAdmin, setIsAdmin] = useState<boolean | null>(null);
 
     // Data State
     const [stats, setStats] = useState({ users: 0, trips: 0, reels: 0 });
@@ -61,28 +62,43 @@ export default function AdminPage() {
     // --- EFFECT: Check Admin & Fetch Stats ---
     useEffect(() => {
         const checkRoleAndFetch = async () => {
-            if (!user || !firestore) return;
+            if (userLoading) return;
+            if (!user || !firestore) {
+                setIsAdmin(false);
+                setLoadingStats(false);
+                return;
+            }
             setLoadingStats(true);
             try {
-                // Parallel fetch for speed
-                const [usersSnap, reelsSnap] = await Promise.all([
-                    getDocs(query(collection(firestore, 'users'))),
-                    getDocs(query(collection(firestore, 'reels')))
+                const userSnap = await getDoc(doc(firestore, 'users', user.uid));
+                const hasAdminRole = userSnap.exists() && userSnap.data()?.role === 'admin';
+                setIsAdmin(hasAdminRole);
+                if (!hasAdminRole) {
+                    setLoadingStats(false);
+                    return;
+                }
+
+                // Parallel count aggregation without downloading full collections
+                const [usersCountSnap, reelsCountSnap, tripsCountSnap] = await Promise.all([
+                    getCountFromServer(collection(firestore, 'users')),
+                    getCountFromServer(collection(firestore, 'reels')),
+                    getCountFromServer(collectionGroup(firestore, 'trips')),
                 ]);
 
                 setStats({
-                    users: usersSnap.size,
-                    trips: 0, // Updated when trips loaded
-                    reels: reelsSnap.size
+                    users: usersCountSnap.data().count,
+                    trips: tripsCountSnap.data().count,
+                    reels: reelsCountSnap.data().count
                 });
             } catch (e) {
                 console.error("Stats fetch error", e);
+                setIsAdmin(false);
             } finally {
                 setLoadingStats(false);
             }
         };
         checkRoleAndFetch();
-    }, [user, firestore]);
+    }, [user, userLoading, firestore]);
 
     // --- EFFECT: Config ---
     useEffect(() => {
@@ -202,7 +218,22 @@ export default function AdminPage() {
         </button>
     );
 
-    if (userLoading) return <div className="h-screen w-full bg-black flex items-center justify-center text-white"><Loader2 className="animate-spin text-orange-500 h-8 w-8" /></div>;
+    if (userLoading || isAdmin === null) return <div className="h-screen w-full bg-black flex items-center justify-center text-white"><Loader2 className="animate-spin text-orange-500 h-8 w-8" /></div>;
+
+    if (!user || !isAdmin) {
+        return (
+            <div className="h-screen w-full bg-[#09090b] flex flex-col items-center justify-center text-white p-6 text-center space-y-4">
+                <Shield className="h-12 w-12 text-red-400" />
+                <h1 className="text-2xl font-bold font-headline">Access Denied</h1>
+                <p className="text-white/60 max-w-md text-sm">
+                    You do not have administrator permissions to view this page.
+                </p>
+                <Button onClick={() => router.push('/dashboard')} className="bg-orange-500 hover:bg-orange-600 text-white">
+                    Back to Dashboard
+                </Button>
+            </div>
+        );
+    }
 
     return (
         <div className="flex h-screen bg-[#09090b] text-white overflow-hidden font-body">

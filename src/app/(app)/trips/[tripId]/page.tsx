@@ -2,7 +2,7 @@
 'use client';
 
 import { useDoc, useCollection, useFirestore, useUser, useMemoFirebase } from '@/firebase';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { doc, collection, query, orderBy, where, updateDoc, arrayUnion, getDocs, limit } from 'firebase/firestore';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
@@ -12,7 +12,19 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { MediaDisplay } from '@/components/media-display';
 import { MapView } from '@/components/map-view';
-import { ItineraryMap } from '@/components/itinerary-map';
+import dynamic from 'next/dynamic';
+
+const ItineraryMap = dynamic(
+    () => import('@/components/itinerary-map').then(mod => ({ default: mod.ItineraryMap })),
+    {
+        ssr: false,
+        loading: () => (
+            <div className="w-full h-[60vh] rounded-lg bg-white/5 flex items-center justify-center text-white/50">
+                Loading map...
+            </div>
+        ),
+    }
+);
 import Image from 'next/image';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -100,20 +112,24 @@ const VisibilityIcon = ({ visibility }: { visibility: Trip['visibility'] }) => {
 export default function TripPage() {
     const { tripId } = useParams();
     const router = useRouter();
+    const searchParams = useSearchParams();
     const firestore = useFirestore();
     const { user, isUserLoading } = useUser();
 
+    const ownerIdParam = searchParams.get('ownerId');
+    const effectiveOwnerId = ownerIdParam || user?.uid;
+
     const tripRef = useMemoFirebase(() => {
-        if (!firestore || !tripId || !user) return null;
-        return doc(firestore, `users/${user.uid}/trips`, tripId as string);
-    }, [firestore, tripId, user]);
+        if (!firestore || !tripId || !effectiveOwnerId) return null;
+        return doc(firestore, `users/${effectiveOwnerId}/trips`, tripId as string);
+    }, [firestore, tripId, effectiveOwnerId]);
 
     const { data: trip, isLoading: isLoadingTrip } = useDoc<Trip>(tripRef);
 
     const entriesQuery = useMemoFirebase(() => {
-        if (!tripRef || !user) return null;
-        return query(collection(firestore, `users/${user.uid}/trips/${tripId}/entries`), orderBy('visitedAt', 'desc'));
-    }, [tripRef, user, firestore, tripId]);
+        if (!tripRef || !effectiveOwnerId) return null;
+        return query(collection(firestore, `users/${effectiveOwnerId}/trips/${tripId}/entries`), orderBy('visitedAt', 'desc'));
+    }, [tripRef, effectiveOwnerId, firestore, tripId]);
 
     const { data: entries, isLoading: isLoadingEntries } = useCollection<Entry>(entriesQuery);
 
@@ -161,7 +177,7 @@ export default function TripPage() {
     const [isInviting, setIsInviting] = useState(false);
 
     const inviteUser = async () => {
-        if (!tripRef || !inviteEmail.trim()) return;
+        if (!tripRef || !trip || !inviteEmail.trim()) return;
         setIsInviting(true);
         try {
             // Find user by email
@@ -204,10 +220,12 @@ export default function TripPage() {
         }
     };
 
+    const shareQuery = effectiveOwnerId ? `?ownerId=${effectiveOwnerId}` : '';
+
     const onCopyLink = async () => {
         try {
             const origin = typeof window !== 'undefined' ? window.location.origin : '';
-            const link = `${origin}/trips/${tripId}`;
+            const link = `${origin}/trips/${tripId}${shareQuery}`;
             await navigator.clipboard.writeText(link);
             if (typeof window !== 'undefined') {
                 // Could use a toast here, but alert is consistent with existing code for now
@@ -220,10 +238,10 @@ export default function TripPage() {
     };
 
     useEffect(() => {
-        if (!isUserLoading && !user) {
+        if (!isUserLoading && !user && !ownerIdParam) {
             router.push('/login');
         }
-    }, [user, isUserLoading, router]);
+    }, [user, isUserLoading, ownerIdParam, router]);
 
     // Animate entry cards on load
     useEffect(() => {
@@ -377,7 +395,7 @@ export default function TripPage() {
                                 </Dialog>
                                 {canAddEntry && (
                                     <Button asChild className="rounded-full bg-orange-500 hover:bg-orange-600 text-white font-bold shadow-lg hover:shadow-orange-500/20">
-                                        <Link href={`/trips/${tripId}/new`}>
+                                        <Link href={`/trips/${tripId}/new${shareQuery}`}>
                                             <PlusCircle className="mr-2 h-4 w-4" />
                                             Add Entry
                                         </Link>
@@ -433,7 +451,7 @@ export default function TripPage() {
                                                     </div>
                                                     {canEditEntry && (
                                                         <Button asChild variant="ghost" size="sm" className="text-white/40 hover:text-white hover:bg-white/10 rounded-full h-8 w-8 p-0">
-                                                            <Link href={`/trips/${tripId}/entries/${entry.id}/edit`}>
+                                                            <Link href={`/trips/${tripId}/entries/${entry.id}/edit${shareQuery}`}>
                                                                 <Edit className="h-4 w-4" />
                                                             </Link>
                                                         </Button>
@@ -469,7 +487,7 @@ export default function TripPage() {
                                 <p className="text-white/50 mb-6 max-w-sm mx-auto">This trip is an empty canvas. Start your diary by adding your first entry.</p>
                                 {canAddEntry && (
                                     <Button asChild className="rounded-full bg-white text-black hover:bg-orange-500 hover:text-white font-bold">
-                                        <Link href={`/trips/${tripId}/new`}>
+                                        <Link href={`/trips/${tripId}/new${shareQuery}`}>
                                             <PlusCircle className="mr-2 h-4 w-4" />
                                             Add First Entry
                                         </Link>
@@ -528,7 +546,7 @@ export default function TripPage() {
                                 </Label>
                                 <Input
                                     id="link"
-                                    defaultValue={typeof window !== 'undefined' ? `${window.location.origin}/trips/${tripId}` : ''}
+                                    value={typeof window !== 'undefined' ? `${window.location.origin}/trips/${tripId}${shareQuery}` : ''}
                                     readOnly
                                     className="bg-white/5 border-white/10 text-white"
                                 />

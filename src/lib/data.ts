@@ -1,20 +1,27 @@
+import { Timestamp } from 'firebase/firestore';
 import type { User, Trip } from './types';
 
 export const users: User[] = [
   {
     id: 'user-1',
-    name: 'Asha Traveler',
-    avatarId: 'avatar-1',
+    displayName: 'Asha Traveler',
+    email: 'asha@example.com',
+    photoURL: null,
+    createdAt: Timestamp.now(),
   },
   {
     id: 'user-2',
-    name: 'Ben Explorer',
-    avatarId: 'avatar-2',
+    displayName: 'Ben Explorer',
+    email: 'ben@example.com',
+    photoURL: null,
+    createdAt: Timestamp.now(),
   },
-    {
+  {
     id: 'user-3',
-    name: 'Chloe Voyager',
-    avatarId: 'avatar-3',
+    displayName: 'Chloe Voyager',
+    email: 'chloe@example.com',
+    photoURL: null,
+    createdAt: Timestamp.now(),
   },
 ];
 
@@ -36,7 +43,7 @@ export const trips: Trip[] = [
     description: 'A romantic trip to the city of lights. Visited the Louvre, Eiffel Tower, and enjoyed countless pastries.',
     coverPhotoId: 'trip-cover-2',
     visibility: 'private',
-    sharedWith: [users[1], users[2]],
+    sharedWith: [users[1].id, users[2].id],
   },
   {
     id: 'trip-3',
@@ -46,7 +53,7 @@ export const trips: Trip[] = [
     description: 'Stepping back in time to explore the Colosseum, Roman Forum, and Vatican City. The history is breathtaking.',
     coverPhotoId: 'trip-cover-3',
     visibility: 'shared',
-    sharedWith: [users[1]],
+    sharedWith: [users[1].id],
   },
   {
     id: 'trip-4',

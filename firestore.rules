@@ -15,8 +15,12 @@ service cloud.firestore {
 
     // --- COLLECTION GROUP QUERIES ---
     match /{path=**}/trips/{tripId} {
-      allow read: if resource.data.visibility == 'public' || isSignedIn();
-      allow delete: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow read: if resource.data.visibility == 'public' || (isSignedIn() && (
+        resource.data.ownerId == request.auth.uid ||
+        (resource.data.sharedWith != null && resource.data.sharedWith.hasAny([request.auth.uid])) ||
+        isAdmin()
+      ));
+      allow delete: if isSignedIn() && (resource.data.userId == request.auth.uid || resource.data.ownerId == request.auth.uid || isAdmin());
     }
     match /{path=**}/entries/{entryId} {
       allow read: if isSignedIn() && resource.data.authorId == request.auth.uid;
@@ -38,11 +42,16 @@ service cloud.firestore {
           (resource.data.sharedWith.hasAny([request.auth.uid]))
         ));
         match /entries/{entryId} {
-           // Allow owner AND shared users to read/write entries
-           // We verify shared status by checking the parent trip document
-           allow read, write: if isSignedIn() && (
+           // Allow public trip entries to be read; allow owner AND shared users to read/write entries
+           allow read: if get(/databases/$(database)/documents/users/$(userId)/trips/$(tripId)).data.visibility == 'public' || (isSignedIn() && (
              isOwner() || 
-             get(/databases/$(database)/documents/users/$(userId)/trips/$(tripId)).data.sharedWith.hasAny([request.auth.uid])
+             (get(/databases/$(database)/documents/users/$(userId)/trips/$(tripId)).data.sharedWith != null &&
+              get(/databases/$(database)/documents/users/$(userId)/trips/$(tripId)).data.sharedWith.hasAny([request.auth.uid]))
+           ));
+           allow write: if isSignedIn() && (
+             isOwner() || 
+             (get(/databases/$(database)/documents/users/$(userId)/trips/$(tripId)).data.sharedWith != null &&
+              get(/databases/$(database)/documents/users/$(userId)/trips/$(tripId)).data.sharedWith.hasAny([request.auth.uid]))
            );
         }
       }
@@ -58,9 +67,11 @@ service cloud.firestore {
     match /stories/{storyId} {
       allow read: if true;
       allow create: if isSignedIn() && request.resource.data.authorId == request.auth.uid;
-      // Allow author to delete/edit text, BUT allow anyone (authenticated) to update 'likes'
-      // Simplified: Allow update if signed in. 
-      allow update: if isSignedIn(); 
+      // Allow author to edit, or any signed-in user to toggle likes only
+      allow update: if isSignedIn() && (
+        resource.data.authorId == request.auth.uid ||
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likes'])
+      );
       allow delete: if isSignedIn() && resource.data.authorId == request.auth.uid;
       
       match /comments/{commentId} {
@@ -74,8 +85,11 @@ service cloud.firestore {
     match /reels/{reelId} {
       allow read: if true;
       allow create: if isSignedIn() && request.resource.data.authorId == request.auth.uid;
-      // Allow update for Likes (anyone signed in)
-      allow update: if isSignedIn();
+      // Allow author to edit, or any signed-in user to toggle likes only
+      allow update: if isSignedIn() && (
+        resource.data.authorId == request.auth.uid ||
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likes'])
+      );
       allow delete: if isSignedIn() && resource.data.authorId == request.auth.uid;
 
       match /comments/{commentId} {
@@ -87,10 +101,9 @@ service cloud.firestore {
 
     // Notifications
     match /notifications/{notificationId} {
-      // Allow authenticated users to read notifications
-      // The query filters by userId on the client side
-      allow read: if isSignedIn();
-      // Anyone can create notifications (when they like/comment/follow)
+      // Users can only read their own notifications
+      allow read: if isSignedIn() && resource.data.userId == request.auth.uid;
+      // Anyone signed in can create notifications (when they like/comment/follow)
       allow create: if isSignedIn();
       // Users can update their own notifications (mark as read)
       allow update: if isSignedIn() && resource.data.userId == request.auth.uid;
@@ -102,7 +115,7 @@ service cloud.firestore {
     // --- ADMIN CONFIG ---
     match /config/{docId} {
       allow read: if true;
-      allow write: if isSignedIn(); // Temporarily allowed for all users for setup
+      allow write: if isAdmin();
     }
   }
 }

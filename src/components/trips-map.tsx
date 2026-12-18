@@ -90,20 +90,10 @@ export function TripsMap({ trips }: TripsMapProps) {
     setMounted(true);
   }, []);
 
-  useEffect(() => {
-    console.log('TripsMap received trips:', trips);
-    trips.forEach((trip, index) => {
-      console.log(`Trip ${index} - "${trip.title}":`, {
-        id: trip.id,
-        hasLocation: !!trip.location,
-        hasCoordinates: !!trip.location?.coordinates,
-        locationData: trip.location,
-        lat: trip.location?.coordinates?.lat,
-        lng: trip.location?.coordinates?.lng,
-        name: trip.location?.name
-      });
-    });
-  }, [trips]);
+  const tripsWithLocation = useMemo(
+    () => trips.filter(trip => Boolean(trip.location?.coordinates)),
+    [trips]
+  );
 
   if (!mounted) {
     return (
@@ -112,17 +102,6 @@ export function TripsMap({ trips }: TripsMapProps) {
       </div>
     );
   }
-
-  const tripsWithLocation = trips.filter(trip => {
-    const hasLocation = trip.location?.coordinates;
-    if (!hasLocation) {
-      console.log(`Trip "${trip.title}" filtered out - no location:`, trip.location);
-    }
-    return hasLocation;
-  });
-
-  console.log(`Trips with valid locations: ${tripsWithLocation.length} out of ${trips.length}`);
-  console.log('Trips to display on map:', tripsWithLocation);
 
   if (tripsWithLocation.length === 0) {
     return (
@@ -197,7 +176,7 @@ export function TripsMap({ trips }: TripsMapProps) {
                   <p className="text-sm mb-3 line-clamp-2">{trip.description}</p>
                 )}
                 <Button asChild size="sm" className="w-full">
-                  <Link href={`/trips/${trip.id}`}>
+                  <Link href={trip.ownerId ? `/trips/${trip.id}?ownerId=${trip.ownerId}` : `/trips/${trip.id}`}>
                     View Trip
                     <ExternalLink className="ml-2 h-3 w-3" />
                   </Link>

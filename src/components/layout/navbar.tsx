@@ -73,8 +73,6 @@ function timeAgo(timestamp: any): string {
 export function Navbar() {
   const pathname = usePathname();
   const router = useRouter();
-
-  if (pathname?.startsWith('/admin')) return null;
   const { user } = useUser();
   const auth = useAuth();
   const firestore = useFirestore();
@@ -119,6 +117,8 @@ export function Navbar() {
     window.addEventListener('scroll', handleScroll);
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
+
+  if (pathname?.startsWith('/admin')) return null;
 
   const handleLogout = async () => {
     try {
@@ -220,7 +220,7 @@ export function Navbar() {
                     }
                     `}
                 >
-                  <Link href="/login">
+                  <Link href={isHomePage ? '/login' : '/signup'}>
                     {isHomePage ? 'Log In' : 'Sign up'}
                     {isHomePage && <LogIn className="ml-2 w-3 h-3" />}
                   </Link>

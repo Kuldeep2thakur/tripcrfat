@@ -49,6 +49,7 @@ export default function HomePage() {
         {/* Background Video */}
         <div className="absolute inset-0 z-0">
           <iframe
+            title="WanderLust Hero Background"
             className="w-full h-full object-cover scale-[1.35] pointer-events-none opacity-80"
             src={`https://www.youtube.com/embed/${homeConfig.heroVideoId}?autoplay=1&mute=1&controls=0&loop=1&playlist=${homeConfig.heroVideoId}&showinfo=0&rel=0&iv_load_policy=3&modestbranding=1&disablekb=1&fs=0`}
             allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
@@ -140,6 +141,7 @@ export default function HomePage() {
                 src="https://images.unsplash.com/photo-1528629297340-d1d466945dc5?q=80&w=1000&auto=format&fit=crop" // Japan
                 alt="Japan"
                 fill
+                sizes="300px"
                 className="object-cover opacity-80 group-hover:opacity-100 transition-opacity duration-500"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-black/80 to-transparent opacity-60" />
@@ -157,6 +159,7 @@ export default function HomePage() {
                 src="https://images.unsplash.com/photo-1469854523086-cc02fe5d8800?q=80&w=1000&auto=format&fit=crop" // Ancient ruins
                 alt="Travel"
                 fill
+                sizes="320px"
                 className="object-cover opacity-70 hover:opacity-100 transition-opacity"
               />
               <div className="absolute top-10 right-10 bg-orange-600 text-white rounded-full w-24 h-24 flex flex-col items-center justify-center shadow-[0_0_30px_rgba(234,88,12,0.4)] z-20">
@@ -211,11 +214,12 @@ export default function HomePage() {
 
               return (
                 <div key={trip.id} className="group relative h-[550px] w-full rounded-[40px] overflow-hidden cursor-pointer bg-gray-900 border border-white/5 transition-all duration-700 hover:-translate-y-2">
-                  <Link href={`/trips/${trip.id}`} className="block w-full h-full">
+                  <Link href={trip.ownerId ? `/trips/${trip.id}?ownerId=${trip.ownerId}` : `/trips/${trip.id}`} className="block w-full h-full">
                     <Image
                       src={imgUrl}
                       alt={trip.title}
                       fill
+                      sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
                       className="object-cover transition-transform duration-1000 group-hover:scale-110 opacity-70 group-hover:opacity-100"
                     />
                     <div className="absolute inset-x-0 bottom-0 h-2/3 bg-gradient-to-t from-black via-black/50 to-transparent opacity-90" />

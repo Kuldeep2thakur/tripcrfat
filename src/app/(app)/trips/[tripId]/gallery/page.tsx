@@ -1,6 +1,6 @@
 'use client';
 
-import { useParams, useRouter } from 'next/navigation';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { useCollection, useDoc, useFirestore, useMemoFirebase, useUser } from '@/firebase';
 import { collection, doc, orderBy, query } from 'firebase/firestore';
 import type { Entry, Trip } from '@/lib/types';
@@ -12,28 +12,32 @@ import { Skeleton } from '@/components/ui/skeleton';
 
 export default function TripGalleryPage() {
   const { tripId } = useParams();
+  const searchParams = useSearchParams();
   const firestore = useFirestore();
   const { user, isUserLoading } = useUser();
   const router = useRouter();
 
+  const ownerIdParam = searchParams.get('ownerId');
+  const effectiveOwnerId = ownerIdParam || user?.uid;
+
   const tripRef = useMemoFirebase(() => {
-    if (!firestore || !tripId || !user) return null;
-    return doc(firestore, `users/${user.uid}/trips`, tripId as string);
-  }, [firestore, tripId, user]);
+    if (!firestore || !tripId || !effectiveOwnerId) return null;
+    return doc(firestore, `users/${effectiveOwnerId}/trips`, tripId as string);
+  }, [firestore, tripId, effectiveOwnerId]);
 
   const { data: trip, isLoading: isLoadingTrip } = useDoc<Trip>(tripRef);
 
   const entriesQuery = useMemoFirebase(() => {
-    if (!tripRef || !user) return null;
+    if (!tripRef || !effectiveOwnerId) return null;
     return query(
-      collection(firestore, `users/${user.uid}/trips/${tripId}/entries`),
+      collection(firestore, `users/${effectiveOwnerId}/trips/${tripId}/entries`),
       orderBy('visitedAt', 'desc')
     );
-  }, [tripRef, user, firestore, tripId]);
+  }, [tripRef, effectiveOwnerId, firestore, tripId]);
 
   const { data: entries, isLoading: isLoadingEntries } = useCollection<Entry>(entriesQuery);
 
-  if (!isUserLoading && !user) {
+  if (!isUserLoading && !user && !ownerIdParam) {
     router.push('/login');
     return null;
   }

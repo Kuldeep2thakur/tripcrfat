@@ -59,9 +59,9 @@ export function ShareTripDialog({ trip, open, onOpenChange }: ShareTripDialogPro
     const [isUpdating, setIsUpdating] = useState(false);
 
     const tripRef = useMemoFirebase(() => {
-        if (!firestore || !trip) return null;
+        if (!firestore || !trip?.ownerId || !trip?.id) return null;
         // Construct ref: users/{ownerId}/trips/{tripId}
-        return doc(firestore, 'users', trip.ownerId, 'trips', trip.id!);
+        return doc(firestore, 'users', trip.ownerId, 'trips', trip.id);
     }, [firestore, trip]);
 
     const togglePublic = async (checked: boolean) => {
@@ -122,10 +122,12 @@ export function ShareTripDialog({ trip, open, onOpenChange }: ShareTripDialogPro
         }
     };
 
+    const sharePath = trip.ownerId ? `/trips/${trip.id}?ownerId=${trip.ownerId}` : `/trips/${trip.id}`;
+
     const onCopyLink = async () => {
         try {
             const origin = typeof window !== 'undefined' ? window.location.origin : '';
-            const link = `${origin}/trips/${trip.id}`;
+            const link = `${origin}${sharePath}`;
             await navigator.clipboard.writeText(link);
             if (typeof window !== 'undefined') {
                 window.alert('Link copied to clipboard!');
@@ -155,7 +157,7 @@ export function ShareTripDialog({ trip, open, onOpenChange }: ShareTripDialogPro
                         </Label>
                         <Input
                             id="link"
-                            defaultValue={typeof window !== 'undefined' ? `${window.location.origin}/trips/${trip.id}` : ''}
+                            value={typeof window !== 'undefined' ? `${window.location.origin}${sharePath}` : ''}
                             readOnly
                             className="bg-white/5 border-white/10 text-white"
                         />

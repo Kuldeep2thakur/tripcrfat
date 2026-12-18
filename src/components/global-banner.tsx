@@ -1,20 +1,19 @@
 'use client';
 
-import { useFirestore } from '@/firebase';
-import { doc, onSnapshot } from 'firebase/firestore';
+import { useFirestore, useUser } from '@/firebase';
+import { doc, getDoc, onSnapshot } from 'firebase/firestore';
 import { useEffect, useState } from 'react';
-import { useUser } from '@/firebase';
 import { AlertTriangle, Hammer } from 'lucide-react';
-import { usePathname } from 'next/navigation';  // ✅ ADD THIS
+import { usePathname } from 'next/navigation';
 
 export function GlobalBanner() {
     const firestore = useFirestore();
     const { user } = useUser();
-
-    const pathname = usePathname();  // ✅ ADD THIS
+    const pathname = usePathname();
 
     const [config, setConfig] = useState<any>(null);
     const [loading, setLoading] = useState(true);
+    const [isAdmin, setIsAdmin] = useState(false);
 
     useEffect(() => {
         if (!firestore) return;
@@ -27,14 +26,21 @@ export function GlobalBanner() {
         return () => unsub();
     }, [firestore]);
 
+    useEffect(() => {
+        if (!firestore || !user) {
+            setIsAdmin(false);
+            return;
+        }
+        getDoc(doc(firestore, 'users', user.uid))
+            .then((snap) => setIsAdmin(snap.exists() && snap.data()?.role === 'admin'))
+            .catch(() => setIsAdmin(false));
+    }, [firestore, user]);
+
     if (loading || !config) return null;
 
-    // ✅ Maintenance Mode Overlay
+    // Maintenance Mode Overlay
     if (config.maintenanceMode) {
-        const isLikelyAdmin = user?.email === 'alok@example.com';
-
-        // ✅ Replace window with pathname
-        if (!isLikelyAdmin && pathname !== '/admin') {
+        if (!isAdmin && pathname !== '/admin') {
             return (
                 <div className="fixed inset-0 z-[9999] bg-black flex flex-col items-center justify-center text-white space-y-4 p-4 text-center">
                     <Hammer className="h-16 w-16 text-orange-500 animate-bounce" />

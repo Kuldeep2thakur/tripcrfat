@@ -18,19 +18,16 @@ type EntryGalleryProps = {
 };
 
 export function EntryGallery({ entries }: EntryGalleryProps) {
-  if (!entries || entries.length === 0) return null;
+  const rootRef = useRef<HTMLDivElement | null>(null);
 
-  const items = entries.flatMap((e) =>
+  const items = (entries || []).flatMap((e) =>
     (e.media || [])
       .filter((m) => isImageURL(m) || isVideoURL(m))
       .map((m) => ({ url: m, title: e.title, isVideo: isVideoURL(m) }))
   );
 
-  if (items.length === 0) return null;
-
-  const rootRef = useRef<HTMLDivElement | null>(null);
-
   useEffect(() => {
+    if (items.length === 0) return;
     const prefersReduced = typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (prefersReduced) return;
     let ctx: any;
@@ -54,8 +51,10 @@ export function EntryGallery({ entries }: EntryGalleryProps) {
     };
   }, [items.length]);
 
+  if (items.length === 0) return null;
+
   return (
-    <section className="space-y-4">
+    <section ref={rootRef} className="space-y-4">
       <h2 className="text-2xl font-bold font-headline">Photos</h2>
       <div className="columns-1 sm:columns-2 lg:columns-3 gap-4 [column-fill:_balance]">
         {items.map((item, idx) => (

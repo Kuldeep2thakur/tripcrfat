@@ -6,7 +6,7 @@ import { useUser, useFirestore, useCollection, useMemoFirebase } from "@/firebas
 import { PlusCircle, Map, Calendar, TrendingUp, ArrowRight, FileText, MapPin, Compass, Sparkles, Wand2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { collection, query, orderBy, limit, getDocs, collectionGroup, where } from "firebase/firestore";
+import { collection, query, getCountFromServer } from "firebase/firestore";
 import Link from "next/link";
 import { Trip } from "@/lib/types";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -23,28 +23,6 @@ export default function DashboardPage() {
     }
   }, [user, isUserLoading, router]);
 
-  // Fetch total entries count
-  useEffect(() => {
-    const fetchEntriesCount = async () => {
-      if (!user || !firestore) return;
-
-      try {
-        // Use collection group query to get all entries across all trips
-        const entriesQuery = query(
-          collectionGroup(firestore, 'entries'),
-          where('authorId', '==', user.uid)
-        );
-        const snapshot = await getDocs(entriesQuery);
-        setTotalEntriesCount(snapshot.size);
-      } catch (error) {
-        console.error('Error fetching entries count:', error);
-        setTotalEntriesCount(0);
-      }
-    };
-
-    fetchEntriesCount();
-  }, [user, firestore]);
-
   // Fetch all trips to get total count
   const allTripsQuery = useMemoFirebase(() => {
     if (!user || !firestore) return null;
@@ -53,17 +31,42 @@ export default function DashboardPage() {
 
   const { data: allTrips, isLoading: isLoadingAllTrips } = useCollection<Trip>(allTripsQuery);
 
-  // Fetch recent trips for display
-  const recentTripsQuery = useMemoFirebase(() => {
-    if (!user || !firestore) return null;
-    return query(
-      collection(firestore, `users/${user.uid}/trips`),
-      orderBy('startDate', 'desc'),
-      limit(6)
-    );
-  }, [user, firestore]);
+  // Fetch total entries count across the user's trips (avoids collectionGroup index requirement)
+  useEffect(() => {
+    const fetchEntriesCount = async () => {
+      if (!user || !firestore || !allTrips) {
+        setTotalEntriesCount(0);
+        return;
+      }
+      if (allTrips.length === 0) {
+        setTotalEntriesCount(0);
+        return;
+      }
 
-  const { data: recentTrips, isLoading: isLoadingRecentTrips } = useCollection<Trip>(recentTripsQuery);
+      try {
+        const snapshots = await Promise.all(
+          allTrips.map((trip) =>
+            getCountFromServer(collection(firestore, `users/${user.uid}/trips/${trip.id}/entries`))
+          )
+        );
+        const total = snapshots.reduce((sum, snap) => sum + snap.data().count, 0);
+        setTotalEntriesCount(total);
+      } catch (error) {
+        console.error('Error fetching entries count:', error);
+        setTotalEntriesCount(0);
+      }
+    };
+
+    fetchEntriesCount();
+  }, [user, firestore, allTrips]);
+
+  // Derive recent trips from allTrips to avoid a duplicate Firestore listener
+  const recentTrips = useMemo(() => {
+    if (!allTrips) return null;
+    return [...allTrips]
+      .sort((a, b) => (b.startDate || '').localeCompare(a.startDate || ''))
+      .slice(0, 6);
+  }, [allTrips]);
 
   // Calculate statistics from trips data
   const stats = useMemo(() => {
@@ -84,7 +87,7 @@ export default function DashboardPage() {
     };
   }, [allTrips, totalEntriesCount]);
 
-  const isLoading = isUserLoading || isLoadingAllTrips || isLoadingRecentTrips;
+  const isLoading = isUserLoading || isLoadingAllTrips;
 
   if (isLoading) {
     return (

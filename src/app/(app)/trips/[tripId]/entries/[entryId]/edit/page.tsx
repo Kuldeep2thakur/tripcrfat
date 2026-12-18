@@ -22,7 +22,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { useFirestore, useUser, useDoc, useMemoFirebase } from '@/firebase';
 import { updateDoc, doc } from 'firebase/firestore';
 import { useEffect, useState } from 'react';
@@ -35,15 +35,7 @@ import { Calendar } from '@/components/ui/calendar';
 import { Entry } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { toast } from '@/hooks/use-toast';
-
-const fileToDataUrl = (file: File): Promise<string> => {
-    return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(reader.result as string);
-        reader.onerror = reject;
-        reader.readAsDataURL(file);
-    });
-};
+import { uploadToCloudinary } from '@/lib/cloudinary';
 
 const EditEntrySchema = z.object({
   title: z.string().min(1, 'Title is required'),
@@ -58,14 +50,19 @@ const EditEntrySchema = z.object({
 export default function EditEntryPage() {
   const { tripId, entryId } = useParams();
   const router = useRouter();
+  const searchParams = useSearchParams();
   const firestore = useFirestore();
   const { user, isUserLoading } = useUser();
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  const ownerIdParam = searchParams.get('ownerId');
+  const effectiveOwnerId = ownerIdParam || user?.uid;
+  const backQuery = effectiveOwnerId ? `?ownerId=${effectiveOwnerId}` : '';
+
   const entryRef = useMemoFirebase(() => {
-    if (!firestore || !tripId || !entryId || !user) return null;
-    return doc(firestore, `users/${user.uid}/trips/${tripId}/entries`, entryId as string);
-  }, [firestore, tripId, entryId, user]);
+    if (!firestore || !tripId || !entryId || !effectiveOwnerId) return null;
+    return doc(firestore, `users/${effectiveOwnerId}/trips/${tripId}/entries`, entryId as string);
+  }, [firestore, tripId, entryId, effectiveOwnerId]);
 
   const { data: entry, isLoading: isLoadingEntry } = useDoc<Entry>(entryRef);
 
@@ -105,9 +102,10 @@ export default function EditEntryPage() {
     try {
         let newMediaUrls: string[] = [];
         if (data.media && data.media.length > 0) {
-            newMediaUrls = await Promise.all(
-                Array.from(data.media as FileList).map(file => fileToDataUrl(file))
+            const uploads = await Promise.all(
+                Array.from(data.media as FileList).map(file => uploadToCloudinary(file))
             );
+            newMediaUrls = uploads.map(u => u.secure_url || u.url);
         }
 
         const existingMedia = entry.media || [];
@@ -120,16 +118,13 @@ export default function EditEntryPage() {
           media: combinedMedia,
         };
         
-        updateDoc(entryRef, updatedEntryData)
-          .catch(error => {
-            console.error("Error updating document: ", error);
-          });
+        await updateDoc(entryRef, updatedEntryData);
         
         toast({
             title: "Entry Updated",
             description: "Your diary entry has been successfully saved.",
         });
-        router.push(`/trips/${tripId}`);
+        router.push(`/trips/${tripId}${backQuery}`);
 
     } catch (error) {
         console.error("Error updating entry:", error);

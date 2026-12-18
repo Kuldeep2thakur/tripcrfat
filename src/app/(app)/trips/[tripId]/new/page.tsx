@@ -22,7 +22,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { useFirestore, useUser } from '@/firebase';
 import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
 import { useEffect, useState } from 'react';
@@ -56,9 +56,14 @@ const NewEntrySchema = z.object({
 export default function NewEntryPage() {
   const { tripId } = useParams();
   const router = useRouter();
+  const searchParams = useSearchParams();
   const firestore = useFirestore();
   const { user, isUserLoading } = useUser();
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const ownerIdParam = searchParams.get('ownerId');
+  const effectiveOwnerId = ownerIdParam || user?.uid;
+  const backQuery = effectiveOwnerId ? `?ownerId=${effectiveOwnerId}` : '';
 
   const form = useForm<z.infer<typeof NewEntrySchema>>({
     resolver: zodResolver(NewEntrySchema),
@@ -90,8 +95,8 @@ export default function NewEntryPage() {
       }
     }
 
-        // Create entry in the user's trips subcollection
-        const entriesCollection = collection(firestore, `users/${user.uid}/trips/${tripId}/entries`);
+        // Create entry in the trip owner's trips subcollection
+        const entriesCollection = collection(firestore, `users/${effectiveOwnerId}/trips/${tripId}/entries`);
         const entryData: any = {
             title: data.title,
             content: data.content,
@@ -115,7 +120,7 @@ export default function NewEntryPage() {
           description: "Your new diary entry has been successfully saved.",
         });
         
-        router.push(`/trips/${tripId}`);
+        router.push(`/trips/${tripId}${backQuery}`);
     } catch (error) {
         console.error("Error creating entry:", error);
         toast({
